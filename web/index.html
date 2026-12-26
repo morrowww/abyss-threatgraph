@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ABYSS-THREATGRAPH // Matrix Attack-Path Visualizer</title>
+  <style>
+    :root { --bg:#020504; --panel:rgba(4,12,9,0.92); --border:#0d4630; --neon:#00ff78; --cyan:#00f0ff; --red:#ff4066; --dim:#6c9c82; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:#d8ffe8; font-family:"SF Mono",Menlo,monospace; padding:24px; }
+    .wrap { max-width:1120px; margin:0 auto; }
+    header, .panel { border:1px solid var(--border); background:var(--panel); padding:16px 20px; margin-bottom:16px; }
+    h1 { color:var(--neon); font-size:19px; letter-spacing:2px; }
+    h2 { color:var(--cyan); font-size:12px; letter-spacing:1.4px; margin-bottom:10px; border-bottom:1px solid #09301e; padding-bottom:6px; }
+    canvas#graph { width:100%; height:320px; background:#000; border:1px solid #0a3322; display:block; }
+    .cp { border-left:3px solid var(--red); background:rgba(255,64,102,0.06); padding:8px 12px; margin-bottom:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>ABYSS-THREATGRAPH // IAM &amp; BLAST-RADIUS CHOKEPOINT ANALYZER</h1>
+      <div style="color:var(--cyan);font-size:11px;margin-top:4px;">DIJKSTRA RISK-WEIGHTED PATHS · MINIMUM CUT REMEDIATION PLANNER</div>
+    </header>
+    <div class="panel"><h2>[01] LIVE TOPOLOGY GRAPH</h2><canvas id="graph" width="1040" height="320"></canvas></div>
+    <div class="panel"><h2>[02] RECOMMENDED DEFENSIVE CHOKEPOINTS</h2><div id="chokepoints"></div></div>
+  </div>
+  <script>
+    fetch('/api/graph').then(r=>r.json()).then(d=>{
+      document.getElementById('chokepoints').innerHTML = d.recommended_chokepoint_edges.map(c =>
+        `<div class="cp"><strong>${c.edge}</strong> — Severs <strong>${c.paths_severed}</strong> paths (${c.coverage_pct}% blast-radius reduction)</div>`
+      ).join('');
+      const canvas = document.getElementById('graph'), ctx = canvas.getContext('2d');
+      const pos = {};
+      d.nodes.forEach((n, i) => {
+        pos[n.id] = { x: 110 + (i % 3) * 380 + (i >= 3 ? 90 : 0), y: i < 3 ? 95 : 230, node: n };
+      });
+      d.edges.forEach(e => {
+        const a = pos[e.src], b = pos[e.dst];
+        ctx.strokeStyle = e.dst === 'prod-kms-vault' ? '#ff4066' : '#0f6b46';
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.fillStyle = '#6c9c82'; ctx.font = '10px monospace';
+        ctx.fillText(e.relation, (a.x + b.x) / 2 - 36, (a.y + b.y) / 2 - 4);
+      });
+      Object.values(pos).forEach(({x, y, node}) => {
+        ctx.fillStyle = node.tier === 'critical' ? '#2c0812' : '#041d11';
+        ctx.strokeStyle = node.tier === 'critical' ? '#ff4066' : (node.tier === 'external' ? '#00f0ff' : '#00ff78');
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x - 78, y - 22, 156, 44, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e6fff0'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(node.id, x, y + 4);
+      });
+    });
+  </script>
+</body>
+</html>
